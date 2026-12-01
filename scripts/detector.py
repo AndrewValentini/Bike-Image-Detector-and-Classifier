@@ -16,19 +16,6 @@ def conv_block1(x, filters, kernel_size=(3, 3)):
     x = layers.Activation("relu")(x)
     return x
 
-# repeating the same convolutional layer to allow for more learned nonlinearity 
-def conv_block2(x, filters, kernel_size=(3, 3), pool = True):
-    x = layers.Conv2D(filters, kernel_size, strides=1, padding="same", use_bias=False)(x)
-    x = layers.BatchNormalization()(x)
-    x = layers.Activation("relu")(x)
-    # repeating because ...
-    x = layers.Conv2D(filters, kernel_size, strides=1, padding="same", use_bias=False)(x)
-    x = layers.BatchNormalization()(x)
-    x = layers.Activation("relu")(x)
-    # now pooling to drop the size 
-    x = layers.MaxPooling2D((2, 2))(x)
-
-    return x
 
 # begin downsampling 
 def conv_block3(x, filters, pool = True, spatial_dropout=0.1):
@@ -61,10 +48,9 @@ def build_detector(img_size=224):
     # adding Gaussian noise to prevent overfitting of the training data
     x = layers.GaussianNoise(0.02)(inputs)
     x = conv_block1(x, filters=32)
-    x = conv_block2(x, filters=64)
     x = conv_block3(x, filters=128)
-    x = conv_block4(x, filters=256)
-    x = conv_block4(x, filters=256)
+    x = conv_block4(x, filters=128)
+    x = conv_block4(x, filters=128)
 
     x = layers.Conv2D(64, (1, 1), activation="relu")(x)
     # flatten to run regression
@@ -86,7 +72,7 @@ def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, 
     model.compile(optimizer = keras.optimizers.Adam(learning_rate=1e-3), loss = "mse")
     callbacks = [
         keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5),
-        keras.callbacks.EarlyStopping(monitor="val_loss", patience=12, restore_best_weights=True),
+        keras.callbacks.EarlyStopping(monitor="val_loss", patience=6, restore_best_weights=True),
     ]
     history = model.fit(images[train_idx], boxes[train_idx], validation_data = (images[val_idx], boxes[val_idx]), epochs=epochs, batch_size=batch_size, callbacks=callbacks)
 
