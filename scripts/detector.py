@@ -78,7 +78,8 @@ def build_detector(img_size=224):
 
 
 # training a single model 
-def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32):
+# and model_id gives each ensemble member its own file name in the models folder
+def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32, model_id=0):
     # setting the random seed
     keras.utils.set_random_seed(seed)
     model = build_detector(img_size=images.shape[1])
@@ -89,22 +90,25 @@ def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, 
     ]
     history = model.fit(images[train_idx], boxes[train_idx], validation_data = (images[val_idx], boxes[val_idx]), epochs=epochs, batch_size=batch_size, callbacks=callbacks)
 
-    model.save(MODELS_DIR/'detector.keras')
+    MODELS_DIR.mkdir(exist_ok=True)                                   
+    model.save(MODELS_DIR / f'detector_{model_id}.keras')           
 
     return model, history
 
 
-def generate_loss_curve_plots(history):
+# plotting each loss curve per model_id
+def generate_loss_curve_plots(history, model_id=0):
     plt.figure(figsize=(6, 4))
     plt.plot(history.history["loss"], label="train")
     plt.plot(history.history["val_loss"], label="validation")
     plt.xlabel("epoch")
     plt.ylabel("MSE loss")
-    plt.title("Detector learning curves")
+    plt.title(f"Detector {model_id} learning curves")               
     plt.legend()
-    plt.tight_layout()
     plt.gca().xaxis.set_major_locator(MaxNLocator(integer=True))
-    plt.savefig(FIGS_PATH / "loss_curves.pdf")
+    plt.tight_layout()
+    FIGS_PATH.mkdir(exist_ok=True)                                   
+    plt.savefig(FIGS_PATH / f"loss_curves_{model_id}.pdf")          
     plt.close()
 
 

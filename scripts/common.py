@@ -50,5 +50,15 @@ def load_split():
     split = np.load(SPLIT_PATH)                                         
     return split["train_idx"], split["val_idx"]
 
+
+# NEW: training indices for one ensemble member
+def resample_indices(train_idx, seed, bootstrap):
+    # bootstrap: draw len(train_idx) indices WITH replacement (some repeat, ~37% left out)
+    # otherwise: use the full training set (models differ only by their seed)
+    if not bootstrap:
+        return train_idx
+    rng = np.random.default_rng(seed)
+    return rng.choice(train_idx, size=len(train_idx), replace=True)
+
 #if __name__ == "__main__":
 #    save_split()
