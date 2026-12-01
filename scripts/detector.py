@@ -69,7 +69,7 @@ def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, 
     # setting the random seed
     keras.utils.set_random_seed(seed)
     model = build_detector(img_size=images.shape[1])
-    model.compile(optimizer = keras.optimizers.Adam(learning_rate=1e-3), loss = "mse")
+    model.compile(optimizer=keras.optimizers.Adam(learning_rate=1e-3), loss="mse", jit_compile=False)
     callbacks = [
         keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5),
         keras.callbacks.EarlyStopping(monitor="val_loss", patience=6, restore_best_weights=True),
