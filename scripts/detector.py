@@ -1,0 +1,102 @@
+import keras 
+from keras import layers
+import tensorflow as tf
+import os 
+import pandas as pd
+
+from common import SEED_NUM, MODELS_DIR, SCRIPTS_DIR, DATA_DIR
+from common import load_data 
+
+
+
+
+
+
+def conv_block1(x, filters, kernel_size=(3, 3)):
+    x = layers.Conv2D(filters, kernel_size, strides=2, padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
+    return x
+# repeating the same convolutional layer to allow for more learned nonlinearity 
+def conv_block2(x, filters, kernel_size=(3, 3), pool = True):
+    x = layers.Conv2D(filters, kernel_size, strides=1, padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
+    # repeating because ...
+    x = layers.Conv2D(filters, kernel_size, strides=1, padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
+    # now pooling to drop the size 
+    x = layers.MaxPooling2D((2, 2))(x)
+
+    return x
+# begin downsampling 
+def conv_block3(x, filters, pool = True, spatial_dropout=0.1):
+    x = layers.Conv2D(filters, (3, 3), padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
+    # new 
+    x = layers.MaxPooling2D((2, 2))(x)
+    x = layers.SpatialDropout2D(spatial_dropout)(x)
+    return x
+
+def conv_block4(x, filters, pool = True, spatial_dropout=0.1):
+    x = layers.Conv2D(filters, (3, 3), padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
+    # new 
+    x = layers.MaxPooling2D((2, 2))(x)
+    x = layers.SpatialDropout2D(spatial_dropout)(x)
+    return x
+
+
+def build_detector(img_size=224):
+    inputs = keras.Input(shape=(img_size, img_size, 3))   # describes the shape, not the data
+    # adding Gaussian noise to prevent overfitting of the training data
+    x = layers.GaussianNoise(0.02)(inputs)
+    x = conv_block1(x, filters=32)
+    x = conv_block2(x, filters=64)
+    x = conv_block3(x, filters=128)
+    x = conv_block4(x, filters=256)
+    x = conv_block4(x, filters=256)
+
+    x = layers.Conv2D(64, (1, 1), activation="relu")(x)
+    # flatten to run regression
+    x = layers.Flatten(x)
+    x = layers.Dense(256, activation="relu")(x)
+    x = layers.Dropout(0.3)(x)
+    box = layers.Dense(4, activation="sigmoid", name="box")(x)
+
+
+    return keras.Model(inputs, box, name="detector")
+
+
+# training a single model 
+def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32):
+    # setting the random seed
+    keras.utils.set_random_seed(seed)
+    model = build_detector(img_size=images.shape[1])
+    model.compile(optimizer = keras.optimizers.Adam(learning_rate=1e-3), loss = "mse")
+    model.fit(? epochs=epochs, batch_size=batch_size)
+
+    return model 
+
+
+
+def bootstrap_models():
+
+    return 
+
+
+def main():
+
+    images, boxes, labels = load_data(images = DATA_DIR, boxes = pd.read_csv(DATA_DIR/'train_annotations.csv'))
+
+    
+
+    return 
+
+
+
+if __name__ == '__main__':
+    main()
