@@ -10,12 +10,13 @@ MODELS_DIR = ROOT_DIR / 'models'
 SCRIPTS_DIR = ROOT_DIR / 'scripts'
 DATA_DIR = ROOT_DIR / 'data'
 SPLIT_PATH = DATA_DIR / 'split_indices.npz' 
+FIGS_PATH = ROOT_DIR / 'figs'
 
 
 def load_data(images, boxes):
 
     # flattening images into 1D array to scale pixel values
-    normalized_images  = images.reshape(-1, 225, 225, 3)
+    normalized_images  = images.reshape(-1, 224, 224, 3)
     # Scaling pixels [0, 255] -> [0, 1]:
     normalized_images = normalized_images.astype(np.float32) / 255.0
 
@@ -30,8 +31,9 @@ def load_data(images, boxes):
         normalized_boxes[quantity] = boxes[quantity] / boxes[dim]
 
     labels = normalized_boxes["label_name"].to_numpy().astype(int)
+    box_array = normalized_boxes[to_normalize].to_numpy(dtype=np.float32)   # keep only the 4 box columns
 
-    return normalized_images, normalized_boxes, labels
+    return normalized_images, box_array, labels
 
 
 
