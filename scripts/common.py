@@ -50,5 +50,5 @@ def load_split():
     split = np.load(SPLIT_PATH)                                         
     return split["train_idx"], split["val_idx"]
 
-if __name__ == "__main__":
-    save_split()
+#if __name__ == "__main__":
+#    save_split()

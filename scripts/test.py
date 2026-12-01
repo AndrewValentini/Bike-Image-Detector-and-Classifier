@@ -1,4 +1,8 @@
 import numpy as np 
+from common import load_data, load_split
+from common import SEED_NUM, MODELS_DIR, DATA_DIR, FIGS_PATH
+import pandas as pd
+import keras
 
 
 def iou(true_box, pred_box):
@@ -15,20 +19,40 @@ def iou(true_box, pred_box):
     return overlap / union
 
 
-def predict_boxes(model):
+def ap_at_50(ious, scores):
+    # sort predictions from most to least confident
+    order = np.argsort(-np.array(scores))
+    correct = np.array(ious)[order] >= 0.5        # a prediction is correct if IoU >= 0.5
 
-    evaluate_model(model, X_test, y_test_class, y_test_reg)
+    n_correct = 0
+    precisions = []
+    for rank, is_correct in enumerate(correct, start=1):
+        if is_correct:
+            n_correct += 1
+            precisions.append(n_correct / rank)    # precision at each correct prediction
 
-    return
+    # standard smoothing: each precision becomes the best precision at or after it
+    for i in range(len(precisions) - 2, -1, -1):
+        precisions[i] = max(precisions[i], precisions[i + 1])
+
+    return sum(precisions) / len(ious)
 
 
 def main():
 
-    pred_boxes, scores = predict_boxes(model, images[val_idx])
-    ious = compute_iou(boxes[val_idx], pred_boxes)
+    images, boxes, labels = load_data(images=np.load(DATA_DIR / "data_train.npy"),
+                                      boxes=pd.read_csv(DATA_DIR / "train_annotations.csv"))
+    train_idx, val_idx = load_split()
+    X_val, y_val = images[val_idx], boxes[val_idx]
+    model = keras.models.load_model(MODELS_DIR/"detector_0.keras")
+    pred_boxes = model.predict(X_val)
+    
+    ious = np.array([iou(y_val[i], pred_boxes[i]) for i in range(len(y_val))])
     print(f"Mean IoU:   {ious.mean():.4f}")
     print(f"IoU >= 0.5: {100 * np.mean(ious >= 0.5):.1f}% of validation images")
 
+    scores = np.ones(len(ious))     # one model, no confidence output: every prediction gets the same score
+    print(f"AP@0.5:     {ap_at_50(ious, scores):.4f}")
 
 
 if __name__ == "__main__":

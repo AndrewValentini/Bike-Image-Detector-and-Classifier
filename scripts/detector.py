@@ -3,6 +3,7 @@ from keras import layers
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 
 from common import SEED_NUM, MODELS_DIR, DATA_DIR, FIGS_PATH
 from common import load_data, load_split
@@ -77,7 +78,7 @@ def build_detector(img_size=224):
 
 
 # training a single model 
-def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=3, batch_size=32):
+def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32):
     # setting the random seed
     keras.utils.set_random_seed(seed)
     model = build_detector(img_size=images.shape[1])
@@ -88,7 +89,7 @@ def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=3, b
     ]
     history = model.fit(images[train_idx], boxes[train_idx], validation_data = (images[val_idx], boxes[val_idx]), epochs=epochs, batch_size=batch_size, callbacks=callbacks)
 
-    model.save(MODELS_DIR/'detector_0.keras')
+    model.save(MODELS_DIR/'detector.keras')
 
     return model, history
 
@@ -102,7 +103,7 @@ def generate_loss_curve_plots(history):
     plt.title("Detector learning curves")
     plt.legend()
     plt.tight_layout()
-    FIGS_PATH.mkdir(exist_ok=True)
+    plt.gca().xaxis.set_major_locator(MaxNLocator(integer=True))
     plt.savefig(FIGS_PATH / "loss_curves.pdf")
     plt.close()
 
@@ -113,10 +114,6 @@ def main():
     train_idx, val_idx = load_split()
     model, history = train_detector(images, boxes, train_idx, val_idx)
     generate_loss_curve_plots(history)
-
-
-    return 
-
 
 
 if __name__ == '__main__':
