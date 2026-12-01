@@ -1,7 +1,6 @@
 from sklearn.model_selection import train_test_split
 import pandas as pd 
 import numpy as np
-import os
 from pathlib import Path
 
 SEED_NUM = 42
@@ -10,6 +9,7 @@ ROOT_DIR  = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT_DIR / 'models'
 SCRIPTS_DIR = ROOT_DIR / 'scripts'
 DATA_DIR = ROOT_DIR / 'data'
+SPLIT_PATH = DATA_DIR / 'split_indices.npz' 
 
 
 def load_data(images, boxes):
@@ -34,8 +34,19 @@ def load_data(images, boxes):
     return normalized_images, normalized_boxes, labels
 
 
-def split_indices(labels, VAL_SIZE, SEED_NUM):
-    # fixing a stratified train/text split
-    idx = np.arange(len(labels))
 
-    return train_test_split(idx, test_size=VAL_SIZE, stratify=labels, random_state=SEED_NUM) 
+# generating the split. ONLY RUN THIS ONCE!
+def save_split():
+    labels = pd.read_csv(DATA_DIR / "train_annotations.csv")["label_name"].to_numpy().astype(int)
+    idx = np.arange(len(labels))
+    train_idx, val_idx = train_test_split(idx, test_size=VAL_SIZE, stratify=labels, random_state=SEED_NUM)
+    np.savez(SPLIT_PATH, train_idx=train_idx, val_idx=val_idx)         
+    print(f"Saved {SPLIT_PATH}: {len(train_idx)} train, {len(val_idx)} val")  
+
+# for use in model development
+def load_split():
+    split = np.load(SPLIT_PATH)                                         
+    return split["train_idx"], split["val_idx"]
+
+if __name__ == "__main__":
+    save_split()
