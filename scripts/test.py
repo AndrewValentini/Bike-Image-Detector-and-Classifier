@@ -63,7 +63,8 @@ def test(npy_path=None, csv_path=None, output_path="predictions.csv"):
     detectors = [keras.models.load_model(p) for p in det_paths]
     print(f"Loaded {len(detectors)} detector(s): {[p.name for p in det_paths]}")
 
-    all_preds = [m.predict(images) for m in detectors]
+    # clip to [0, 1]: the detector's box output is linear
+    all_preds = [np.clip(m.predict(images, verbose=0), 0, 1) for m in detectors]
     pred_boxes = np.mean(all_preds, axis=0)          # average boxes across models
 
     # confidence score for each box

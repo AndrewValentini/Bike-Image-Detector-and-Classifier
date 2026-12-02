@@ -55,23 +55,26 @@ def build_detector(img_size=224, mean_box=None):
     x = layers.Conv2D(64, (1, 1), activation="relu")(x)
     # flatten to run regression
     x = layers.Flatten()(x)
-    x = layers.Dense(256, activation="relu")(x)
+    # BatchNorm after the wide Dense layer: Flatten feeds it ~12,500 inputs, so each Adam step can shift
+    # its output by tens of units and blow up the box output; BN keeps that output at a normal scale
+    x = layers.Dense(256, use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Activation("relu")(x)
     x = layers.Dropout(0.3)(x)
-    # start the output at the average training box: sigmoid(bias) = mean_box, so the sigmoid begins
-    # in its responsive middle range instead of saturating at 0 (which caused the flat, stuck runs)
-    if mean_box is not None:
-        mean_box = np.clip(mean_box, 0.01, 0.99)
-        bias_init = keras.initializers.Constant(np.log(mean_box / (1 - mean_box)).tolist())
-    else:
-        bias_init = "zeros"
-    box = layers.Dense(4, activation="sigmoid", name="box", bias_initializer=bias_init)(x)
+    # LINEAR box output (no sigmoid): a sigmoid can saturate at 0 or 1, where its gradient vanishes and
+    # training gets stuck (the flat runs in our experiments). A linear output always passes gradient.
+    # Predictions are clipped to [0, 1] when used. The bias starts at the average training box.
+    bias_init = keras.initializers.Constant(np.asarray(mean_box).tolist()) if mean_box is not None else "zeros"
+    # tiny starting weights: the first predictions are the average box, with small gradients flowing from step one
+    box = layers.Dense(4, name="box", bias_initializer=bias_init,
+                       kernel_initializer=keras.initializers.RandomNormal(stddev=1e-3))(x)
 
 
     return keras.Model(inputs, box, name="detector")
 
 
-# a healthy run reaches a validation MSE of about 0.025; a stuck run stays above 0.15
-STUCK_THRESHOLD = 0.06
+# a run counts as stuck if it didn't clearly beat always predicting the average training box
+STUCK_FRACTION = 0.9
 MAX_ATTEMPTS = 3
 
 
@@ -79,6 +82,9 @@ MAX_ATTEMPTS = 3
 # and model_id gives each ensemble member its own file name in the models folder
 def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32, model_id=0):
     mean_box = boxes[train_idx].mean(axis=0)          # average training box, used to start the output layer
+    # validation MSE of always predicting the average box; a useful model must beat this
+    baseline = float(np.mean((boxes[val_idx] - mean_box) ** 2))
+    print(f"Detector {model_id}: average-box baseline val_loss {baseline:.4f}")
 
     best = None                                       # (best val_loss, model, history) over all attempts
     for attempt in range(MAX_ATTEMPTS):
@@ -98,10 +104,10 @@ def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, 
         best_val = min(history.history["val_loss"])
         if best is None or best_val < best[0]:
             best = (best_val, model, history)
-        if best_val < STUCK_THRESHOLD:
+        if best_val < STUCK_FRACTION * baseline:
             break
         if attempt < MAX_ATTEMPTS - 1:
-            print(f"Detector {model_id}: training got stuck (best val_loss {best_val:.4f}), "
+            print(f"Detector {model_id}: training got stuck (best val_loss {best_val:.4f} vs baseline {baseline:.4f}), "
                   f"retrying with a new seed (attempt {attempt + 2}/{MAX_ATTEMPTS})")
 
     best_val, model, history = best                   # keep the best attempt
