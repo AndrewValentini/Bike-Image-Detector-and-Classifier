@@ -106,7 +106,7 @@ def train_classifier(images, boxes, labels, train_idx, val_idx, seed=SEED_NUM, e
         keras.callbacks.EarlyStopping(monitor="val_loss", patience=12, restore_best_weights=True),
     ]
     history = model.fit(train_ds, validation_data=(X_val, y_val), epochs=epochs,
-                        class_weight=class_weight, callbacks=callbacks)
+                        class_weight=class_weight, callbacks=callbacks, verbose=2)
 
     val_pred = model.predict(X_val, verbose=0).argmax(axis=1)
     print(f"Classifier {model_id} val weighted F1 (ground-truth crops): "

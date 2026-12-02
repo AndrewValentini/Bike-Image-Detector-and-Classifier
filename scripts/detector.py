@@ -43,7 +43,7 @@ def conv_block4(x, filters, pool = True, spatial_dropout=0.1):
     return x
 
 
-def build_detector(img_size=224):
+def build_detector(img_size=224, mean_box=None):
     inputs = keras.Input(shape=(img_size, img_size, 3))   # describes the shape, not the data
     # adding Gaussian noise to prevent overfitting of the training data
     x = layers.GaussianNoise(0.02)(inputs)
@@ -57,27 +57,58 @@ def build_detector(img_size=224):
     x = layers.Flatten()(x)
     x = layers.Dense(256, activation="relu")(x)
     x = layers.Dropout(0.3)(x)
-    box = layers.Dense(4, activation="sigmoid", name="box")(x)
+    # start the output at the average training box: sigmoid(bias) = mean_box, so the sigmoid begins
+    # in its responsive middle range instead of saturating at 0 (which caused the flat, stuck runs)
+    if mean_box is not None:
+        mean_box = np.clip(mean_box, 0.01, 0.99)
+        bias_init = keras.initializers.Constant(np.log(mean_box / (1 - mean_box)).tolist())
+    else:
+        bias_init = "zeros"
+    box = layers.Dense(4, activation="sigmoid", name="box", bias_initializer=bias_init)(x)
 
 
     return keras.Model(inputs, box, name="detector")
 
 
-# training a single model 
+# a healthy run reaches a validation MSE of about 0.025; a stuck run stays above 0.15
+STUCK_THRESHOLD = 0.06
+MAX_ATTEMPTS = 3
+
+
+# training a single model
 # and model_id gives each ensemble member its own file name in the models folder
 def train_detector(images, boxes, train_idx, val_idx, seed=SEED_NUM, epochs=60, batch_size=32, model_id=0):
-    # setting the random seed
-    keras.utils.set_random_seed(seed)
-    model = build_detector(img_size=images.shape[1])
-    model.compile(optimizer=keras.optimizers.Adam(learning_rate=1e-3), loss="mse", jit_compile=False)
-    callbacks = [
-        keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5),
-        keras.callbacks.EarlyStopping(monitor="val_loss", patience=6, restore_best_weights=True),
-    ]
-    history = model.fit(images[train_idx], boxes[train_idx], validation_data = (images[val_idx], boxes[val_idx]), epochs=epochs, batch_size=batch_size, callbacks=callbacks)
+    mean_box = boxes[train_idx].mean(axis=0)          # average training box, used to start the output layer
 
-    MODELS_DIR.mkdir(exist_ok=True)                                   
-    model.save(MODELS_DIR / f'detector_{model_id}.keras')           
+    best = None                                       # (best val_loss, model, history) over all attempts
+    for attempt in range(MAX_ATTEMPTS):
+        # setting the random seed (a new one on each retry)
+        keras.backend.clear_session()
+        keras.utils.set_random_seed(seed + 100 * attempt)
+        model = build_detector(img_size=images.shape[1], mean_box=mean_box)
+        model.compile(optimizer=keras.optimizers.Adam(learning_rate=1e-3), loss="mse", jit_compile=False)
+        callbacks = [
+            keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5),
+            # start_from_epoch: early stopping can't end a run during a slow start
+            keras.callbacks.EarlyStopping(monitor="val_loss", patience=6, restore_best_weights=True,
+                                          start_from_epoch=10),
+        ]
+        history = model.fit(images[train_idx], boxes[train_idx], validation_data = (images[val_idx], boxes[val_idx]), epochs=epochs, batch_size=batch_size, callbacks=callbacks, verbose=2)
+
+        best_val = min(history.history["val_loss"])
+        if best is None or best_val < best[0]:
+            best = (best_val, model, history)
+        if best_val < STUCK_THRESHOLD:
+            break
+        if attempt < MAX_ATTEMPTS - 1:
+            print(f"Detector {model_id}: training got stuck (best val_loss {best_val:.4f}), "
+                  f"retrying with a new seed (attempt {attempt + 2}/{MAX_ATTEMPTS})")
+
+    best_val, model, history = best                   # keep the best attempt
+    print(f"Detector {model_id}: best val_loss {best_val:.4f} after {attempt + 1} attempt(s)")
+
+    MODELS_DIR.mkdir(exist_ok=True)
+    model.save(MODELS_DIR / f'detector_{model_id}.keras')
 
     return model, history
 
