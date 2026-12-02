@@ -1,0 +1,21 @@
+== single (--n-models 1)
+Loaded 1 detector(s): ['detector_0.keras']
+Loaded 1 classifier(s): ['classifier_0.keras']
+Mean IoU:          0.5412
+IoU >= 0.5:        65.2% of images
+AP@0.5:            0.4500
+Weighted F1:       0.6534
+== ensemble (--n-models 3)
+Loaded 3 detector(s): ['detector_0.keras', 'detector_1.keras', 'detector_2.keras']
+Loaded 3 classifier(s): ['classifier_0.keras', 'classifier_1.keras', 'classifier_2.keras']
+Mean IoU:          0.5558
+IoU >= 0.5:        67.8% of images
+AP@0.5:            0.5386
+Weighted F1:       0.6725
+== bootstrap (--n-models 3 --bootstrap)
+Loaded 3 detector(s): ['detector_0.keras', 'detector_1.keras', 'detector_2.keras']
+Loaded 3 classifier(s): ['classifier_0.keras', 'classifier_1.keras', 'classifier_2.keras']
+Mean IoU:          0.5538
+IoU >= 0.5:        65.2% of images
+AP@0.5:            0.4965
+Weighted F1:       0.6459

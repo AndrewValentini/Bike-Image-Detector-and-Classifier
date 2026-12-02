@@ -1,0 +1,8 @@
+Evaluating on the validation split (394 images)
+Loaded 1 detector(s): ['detector_0.keras']
+Loaded 1 classifier(s): ['classifier_0.keras']
+Mean IoU:          0.5412
+IoU >= 0.5:        65.2% of images
+AP@0.5:            0.4500
+Weighted F1:       0.6534
+Saved predictions to results/single/predictions.csv
