@@ -1,2 +1,4 @@
 data_train.npy
 *.npy
+results/*/*.keras
+__pycache__/
