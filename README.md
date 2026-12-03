@@ -4,7 +4,7 @@
 
 **Authors:** Andrew Valentini, Owen Park, and Yuxuan Wu
 
-**Final report:** [EEL5840_Final_Report.pdf](EEL5840_Final_Report.pdf)
+**Final report:** [Bike_Rack_Detection_and_Classification_Project_Paper.pdf](Bike_Rack_Detection_and_Classification_Project_Paper.pdf)
 
 ## Project Overview
 
@@ -62,7 +62,7 @@ Place the original course-provided `data_train.npy` in `data/`. This large file 
 ├── logs/                      # Slurm log of the experiment run reported in the paper
 ├── notebooks/
 │   └── generate_confusion.py  # Fig. 2 of the paper
-├── EEL5840_Final_Report.pdf   # final project report
+├── Bike_Rack_Detection_and_Classification_Project_Paper.pdf   # final project report
 ├── requirements.txt
 ├── train_job.sbatch
 ├── run_experiments.sbatch
