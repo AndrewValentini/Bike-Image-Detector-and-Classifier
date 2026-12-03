@@ -4,8 +4,7 @@ from common import load_data, load_split
 from common import MODELS_DIR, DATA_DIR
 import pandas as pd
 import keras
-from sklearn.metrics import f1_score
-
+from sklearn.metrics import f1_score, accuracy_score
 from classifier import predict_occupancy
 
 
@@ -86,11 +85,13 @@ def test(npy_path=None, csv_path=None, output_path="predictions.csv"):
     ious = np.array([iou(boxes[i], pred_boxes[i]) for i in range(len(boxes))])
     ap50 = ap_at_50(ious, scores)
     f1 = f1_score(labels, pred_labels, average="weighted")
+    acc = accuracy_score(labels, pred_labels)
 
     print(f"Mean IoU:          {ious.mean():.4f}")
     print(f"IoU >= 0.5:        {100 * np.mean(ious >= 0.5):.1f}% of images")
     print(f"AP@0.5:            {ap50:.4f}")
     print(f"Weighted F1:       {f1:.4f}")
+    print(f"Accuracy:          {acc:.4f}")
 
     # 5. Save the predictions (box in normalized x, y, w, h; label 0-3)
     out = pd.DataFrame({
@@ -103,7 +104,7 @@ def test(npy_path=None, csv_path=None, output_path="predictions.csv"):
     out.to_csv(output_path, index=False)
     print(f"Saved predictions to {output_path}")
 
-    return pred_boxes, scores, pred_labels, {"AP@0.5": ap50, "weighted_F1": f1}
+    return pred_boxes, scores, pred_labels, {"AP@0.5": ap50, "weighted_F1": f1, "accuracy": acc}
 
 
 def main():

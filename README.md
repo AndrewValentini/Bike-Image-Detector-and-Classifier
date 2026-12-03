@@ -37,6 +37,8 @@ The course-provided dataset contains 1,966 annotated RGB images (224 x 224 pixel
 
 Occupancy is defined as the number of occupied parking positions divided by the total rack capacity. Pixels are normalized to [0, 1], and bounding boxes use normalized `(x, y, width, height)` coordinates, where `(x, y)` is the top-left corner.
 
+No preprocessing objects (scalers, encoders) are needed, so there are no pickle files: preprocessing is fixed (pixels divided by 255, boxes divided by the image width/height) and is done inside `load_data()` in `scripts/common.py`.
+
 Place the original course-provided `data_train.npy` in `data/`. This large file is not committed to GitHub. Keep the original filename and image ordering so it matches `train_annotations.csv` and `split_indices.npz`.
 
 ## Repository Structure
@@ -51,13 +53,15 @@ Place the original course-provided `data_train.npy` in `data/`. This large file 
 │   ├── common.py              # preprocessing and data splits
 │   ├── detector.py            # detector architecture and training
 │   ├── classifier.py          # cropping, augmentation and classification
-│   ├── train.py               # training entry point
-│   └── test.py                # end-to-end evaluation
-├── models/                    # saved Keras models
-├── figs/                      # generated figures and learning curves
+│   ├── train.py               # training entry point: train()
+│   ├── test.py                # end-to-end evaluation: test()
+│   └── generate_examples.py   # Fig. 3 of the paper
+├── models/                    # final saved Keras models (3 detectors + 3 classifiers)
+├── figs/                      # paper figures (confusion matrix, example detections)
 ├── results/                   # per-configuration predictions, metrics and learning curves
-├── notebooks/                 # development notebooks
-├── reference/                 # referenced papers
+├── logs/                      # Slurm log of the experiment run reported in the paper
+├── notebooks/
+│   └── generate_confusion.py  # Fig. 2 of the paper
 ├── EEL5840_Final_Report.pdf   # final project report
 ├── requirements.txt
 ├── train_job.sbatch
@@ -118,9 +122,11 @@ With `data/data_train.npy` installed:
 python scripts/test.py --output validation_predictions.csv
 ```
 
-The evaluation reports mean IoU, the fraction of predictions with IoU >= 0.5, AP@0.5 and weighted F1-score. The prediction CSV includes normalized bounding box coordinates, detection confidence, predicted occupancy label and true label.
+The evaluation prints mean IoU, the fraction of predictions with IoU >= 0.5, AP@0.5, weighted F1-score and classification accuracy. The prediction CSV contains one row per image with the predicted bounding box (normalized `x, y, width, height`), the detection confidence, the **predicted occupancy label** (0 = empty, 1 = low, 2 = medium, 3 = high) and the true label.
 
-The Python entry point is `test(npy_path=None, csv_path=None, output_path="predictions.csv")` in `scripts/test.py`. It returns predicted boxes, confidence scores, predicted labels and a dictionary containing AP@0.5 and weighted F1.
+The Python entry point is `test(npy_path=None, csv_path=None, output_path="predictions.csv")` in `scripts/test.py`. It returns predicted boxes, confidence scores, predicted labels and a dictionary containing AP@0.5, weighted F1, accuracy and mean IoU.
+
+Evaluation runs on CPU in seconds; no GPU is needed.
 
 ## Training
 
@@ -135,28 +141,39 @@ python scripts/train.py [options]
 | Neither flag | | Train both stages |
 | `--epochs N` | 60 | Maximum detector epochs |
 | `--classifier-epochs N` | 120 | Maximum classifier epochs |
-| `--n-models N` | 1 | Number of models per stage |
+| `--n-models N` | 3 | Number of models per stage (3 = final submitted model) |
 | `--bootstrap` | off | Resample training indices with replacement |
 
 ```bash
-# Single-model baseline
+# Final submitted model (default): 3 detectors + 3 classifiers, seeds 42-44
 python scripts/train.py
 
 # Quick smoke test
 python scripts/train.py --epochs 5 --classifier-epochs 5
 
-# Final seed ensemble
-python scripts/train.py --n-models 3
+# Single-model baseline (Table I)
+python scripts/train.py --n-models 1
 
-# Bootstrap ensemble
-python scripts/train.py --n-models 3 --bootstrap
+# Bootstrap ensemble (Table I)
+python scripts/train.py --bootstrap
 ```
+
+The defaults are the hyperparameters of the final model in the report: Adam (learning rate 1e-3, halved after 5 epochs without validation improvement), batch size 32, detector early-stopping patience 6 (max 60 epochs), classifier patience 12 (max 120 epochs). Architecture and augmentation settings are constants at the top of `scripts/detector.py` and `scripts/classifier.py`.
 
 The `train()` function in `scripts/train.py` trains either or both stages. The seed ensemble uses the same training split for all members; bootstrap training resamples only the training indices. All configurations use the same validation images.
 
 **Important:** Back up the submitted checkpoints and remove old `.keras` files from `models/` before training a new configuration. The evaluation script loads all matching detector and classifier checkpoints, so leftover files can unintentionally change the ensemble. Save each experiment's checkpoints and predictions separately.
 
-Training saves `detector_<i>.keras` and `classifier_<i>.keras` in `models/`, and learning curves in `figs/`.
+Training saves `detector_<i>.keras` and `classifier_<i>.keras` in `models/`, and learning curves in `figs/` (the curves for the reported runs are in `results/<configuration>/`).
+
+## Reproducing the Paper's Results
+
+`results/<configuration>/` holds the validation predictions (`predictions.csv`), metrics (`metrics.txt`) and learning curves of the three configurations in Table I of the report, and `results/summary.txt` summarizes them. `logs/` contains the full Slurm log of that run. The paper figures are generated by:
+
+```bash
+python notebooks/generate_confusion.py    # Fig. 2, confusion matrix
+python scripts/generate_examples.py       # Fig. 3, example detections
+```
 
 ### HiPerGator batch experiments
 

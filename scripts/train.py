@@ -18,7 +18,7 @@ from common import SEED_NUM, DATA_DIR, load_data, load_split, resample_indices
 from detector import train_detector, generate_loss_curve_plots
 
 
-def train(run_detector=True, run_classifier=True, epochs=60, classifier_epochs=120, n_models=1, bootstrap=False):
+def train(run_detector=True, run_classifier=True, epochs=60, classifier_epochs=120, n_models=3, bootstrap=False):
     # load the data and the fixed split once, and share them with both models
     images, boxes, labels = load_data(images=np.load(DATA_DIR / "data_train.npy"),
                                       boxes=pd.read_csv(DATA_DIR / "train_annotations.csv"))
@@ -52,7 +52,7 @@ def main():
     parser.add_argument("--classifier", action="store_true", help="train only the classifier")
     parser.add_argument("--epochs", type=int, default=60, help="maximum detector training epochs")
     parser.add_argument("--classifier-epochs", type=int, default=120, help="maximum classifier training epochs")
-    parser.add_argument("--n-models", type=int, default=1, help="number of models per type (ensemble size)")
+    parser.add_argument("--n-models", type=int, default=3, help="number of models per type (ensemble size); 3 = final model")
     parser.add_argument("--bootstrap", action="store_true", help="train each model on a bootstrap resample")
     args = parser.parse_args()
 

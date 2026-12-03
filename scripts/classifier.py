@@ -82,7 +82,7 @@ def build_classifier():
     return keras.Model(inputs, outputs, name="classifier")
 
 
-def train_classifier(images, boxes, labels, train_idx, val_idx, seed=SEED_NUM, epochs=60,
+def train_classifier(images, boxes, labels, train_idx, val_idx, seed=SEED_NUM, epochs=120,
                      batch_size=32, model_id=0):
     keras.utils.set_random_seed(seed)
 
