@@ -4,6 +4,8 @@
 
 **Authors:** Andrew Valentini, Owen Park, and Yuxuan Wu
 
+**Final report:** [EEL5840_Final_Report.pdf](EEL5840_Final_Report.pdf)
+
 ## Project Overview
 
 This project implements a two-stage computer vision pipeline that localizes a bike rack in an RGB image and classifies its occupancy into four levels. Both convolutional neural networks (CNNs) are trained from scratch using TensorFlow/Keras, without pretrained weights or transfer learning.
