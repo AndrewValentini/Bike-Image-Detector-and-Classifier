@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-root = Path("/blue/eel5840/andrewvalentini/Bike-Image-Detector-and-Classifier")
+root = Path(__file__).resolve().parent.parent
 IMG_SIZE = 224
 names = ["Empty", "Low", "Medium", "High"]
 
